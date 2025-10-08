@@ -17,7 +17,7 @@ def get_in_network_relationships(
     ranking_attribute: str = "rank",
 ) -> list[Relationship]:
     """Get all directed relationships between selected entities, sorted by ranking_attribute."""
-    selected_entity_names = [entity.title for entity in selected_entities]
+    selected_entity_names = {entity.title for entity in selected_entities}
     selected_relationships = [
         relationship
         for relationship in relationships
@@ -83,13 +83,11 @@ def sort_relationships_by_rank(
     ranking_attribute: str = "rank",
 ) -> list[Relationship]:
     """Sort relationships by a ranking_attribute."""
-    if len(relationships) == 0:
+    if not relationships:
         return relationships
 
-    # sort by ranking attribute
-    attribute_names = (
-        list(relationships[0].attributes.keys()) if relationships[0].attributes else []
-    )
+    attrs = relationships[0].attributes
+    attribute_names = list(attrs.keys()) if attrs else []
     if ranking_attribute in attribute_names:
         relationships.sort(
             key=lambda x: int(x.attributes[ranking_attribute]) if x.attributes else 0,
