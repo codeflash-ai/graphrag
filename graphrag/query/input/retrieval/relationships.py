@@ -72,9 +72,8 @@ def get_entities_from_relationships(
     relationships: list[Relationship], entities: list[Entity]
 ) -> list[Entity]:
     """Get all entities that are associated with the selected relationships."""
-    selected_entity_names = [relationship.source for relationship in relationships] + [
-        relationship.target for relationship in relationships
-    ]
+    selected_entity_names = {relationship.source for relationship in relationships}
+    selected_entity_names.update(relationship.target for relationship in relationships)
     return [entity for entity in entities if entity.title in selected_entity_names]
 
 
