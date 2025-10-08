@@ -53,7 +53,8 @@ class InMemoryCache(PipelineCache):
         -------
             - output - True if the key exists in the storage, False otherwise.
         """
-        key = self._create_cache_key(key)
+        if self._name:
+            key = self._name + key
         return key in self._cache
 
     async def delete(self, key: str) -> None:
