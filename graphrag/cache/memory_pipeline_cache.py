@@ -30,7 +30,7 @@ class InMemoryCache(PipelineCache):
         -------
             - output - The value for the given key.
         """
-        key = self._create_cache_key(key)
+        key = self._name + key
         return self._cache.get(key)
 
     async def set(self, key: str, value: Any, debug_data: dict | None = None) -> None:
