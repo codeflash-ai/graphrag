@@ -112,10 +112,10 @@ def to_relationship_dataframe(
     header = ["id", "source", "target", "description"]
     if include_relationship_weight:
         header.append("weight")
+    first_attrs = relationships[0].attributes
     attribute_cols = (
-        list(relationships[0].attributes.keys()) if relationships[0].attributes else []
+        [col for col in first_attrs if col not in header] if first_attrs else []
     )
-    attribute_cols = [col for col in attribute_cols if col not in header]
     header.extend(attribute_cols)
 
     records = []
@@ -128,12 +128,13 @@ def to_relationship_dataframe(
         ]
         if include_relationship_weight:
             new_record.append(str(rel.weight if rel.weight else ""))
-        for field in attribute_cols:
-            field_value = (
-                str(rel.attributes.get(field))
-                if rel.attributes and rel.attributes.get(field)
-                else ""
-            )
-            new_record.append(field_value)
+        rel_attrs = rel.attributes
+        if rel_attrs:
+            for field in attribute_cols:
+                field_value = rel_attrs.get(field)
+                new_record.append(str(field_value) if field_value else "")
+        else:
+            new_record.extend([""] * len(attribute_cols))
         records.append(new_record)
+
     return pd.DataFrame(records, columns=cast("Any", header))
