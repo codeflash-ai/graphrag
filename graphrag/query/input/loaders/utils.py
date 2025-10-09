@@ -21,15 +21,17 @@ def _get_value(
 
     For optional columns (required=False), returns None if column_name is None.
     """
-    if column_name is None:
-        if required:
-            msg = "Column name is None"
-            raise ValueError(msg)
-        return None
-    if column_name in data:
-        return data[column_name]
+    # Fast path: column_name is not None and exists in data
+    if column_name is not None:
+        try:
+            return data[column_name]
+        except KeyError:
+            if required:
+                msg = f"Column [{column_name}] not found in data"
+                raise ValueError(msg)
+            return None
     if required:
-        msg = f"Column [{column_name}] not found in data"
+        msg = "Column name is None"
         raise ValueError(msg)
     return None
 
@@ -91,6 +93,9 @@ def to_optional_list(
 def to_int(data: Mapping[str, Any], column_name: str | None) -> int:
     """Convert and validate a value to an int."""
     value = _get_value(data, column_name, required=True)
+    # Fast path: value is already int (most common in production workloads)
+    if type(value) is int:
+        return value
     if isinstance(value, float):
         value = int(value)
     if not isinstance(value, int):
