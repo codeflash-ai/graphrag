@@ -75,4 +75,5 @@ class MemoryPipelineStorage(FilePipelineStorage):
 
     def keys(self) -> list[str]:
         """Return the keys in the storage."""
-        return list(self._storage.keys())
+        # Directly return list from dict for optimal performance
+        return list(self._storage)
