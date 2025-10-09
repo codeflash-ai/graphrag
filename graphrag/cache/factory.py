@@ -59,11 +59,12 @@ class CacheFactory:
         ------
             ValueError: If the cache type is not registered.
         """
-        if cache_type not in cls._registry:
+        try:
+            cache_ctor = cls._registry[cache_type]
+        except KeyError:
             msg = f"Unknown cache type: {cache_type}"
             raise ValueError(msg)
-
-        return cls._registry[cache_type](**kwargs)
+        return cache_ctor(**kwargs)
 
     @classmethod
     def get_cache_types(cls) -> list[str]:
