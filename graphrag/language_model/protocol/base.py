@@ -10,7 +10,8 @@ from typing import TYPE_CHECKING, Any, Protocol
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Generator
 
-    from graphrag.config.models.language_model_config import LanguageModelConfig
+    from graphrag.config.models.language_model_config import \
+        LanguageModelConfig
     from graphrag.language_model.response.base import ModelResponse
 
 
