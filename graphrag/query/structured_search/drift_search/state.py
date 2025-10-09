@@ -54,7 +54,8 @@ class QueryState:
 
     def find_incomplete_actions(self) -> list[DriftAction]:
         """Find all unanswered actions in the graph."""
-        return [node for node in self.graph.nodes if not node.is_complete]
+        # Use the underlying node dict to avoid function call overhead
+        return [node for node in self.graph._node if not node.is_complete]
 
     def rank_incomplete_actions(
         self, scorer: Callable[[DriftAction], float] | None = None
@@ -64,17 +65,17 @@ class QueryState:
         if scorer:
             for node in unanswered:
                 node.compute_score(scorer)
-            return sorted(
-                unanswered,
+            unanswered.sort(
                 key=lambda node: (
                     node.score if node.score is not None else float("-inf")
                 ),
                 reverse=True,
             )
+            return unanswered
 
         # shuffle the list if no scorer
         random.shuffle(unanswered)
-        return list(unanswered)
+        return unanswered
 
     def serialize(
         self, include_context: bool = True
