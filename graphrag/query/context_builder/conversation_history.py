@@ -122,10 +122,12 @@ class ConversationHistory:
 
     def to_qa_turns(self) -> list[QATurn]:
         """Convert conversation history to a list of QA turns."""
-        qa_turns = list[QATurn]()
+        qa_turns = []
         current_qa_turn = None
+        user_role = ConversationRole.USER
+
         for turn in self.turns:
-            if turn.role == ConversationRole.USER:
+            if turn.role == user_role:
                 if current_qa_turn:
                     qa_turns.append(current_qa_turn)
                 current_qa_turn = QATurn(user_query=turn, assistant_answers=[])
