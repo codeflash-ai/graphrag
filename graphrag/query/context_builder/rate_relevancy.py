@@ -5,10 +5,9 @@
 
 import asyncio
 import logging
+from collections import Counter
 from contextlib import nullcontext
 from typing import Any
-
-import numpy as np
 
 from graphrag.language_model.protocol.base import ChatModel
 from graphrag.query.context_builder.rate_prompt import RATE_QUERY
@@ -42,12 +41,15 @@ async def rate_relevancy(
         semaphore: asyncio.Semaphore to limit the number of concurrent LLM calls (default: None)
     """
     llm_calls, prompt_tokens, output_tokens, ratings = 0, 0, 0, []
+    content = rate_query.format(description=description, question=query)
     messages = [
         {
             "role": "system",
-            "content": rate_query.format(description=description, question=query),
+            "content": content,
         },
     ]
+    prompt_token_count = tokenizer.num_tokens(content)  # Tokenize the prompt only once
+
     for _ in range(num_repeats):
         async with semaphore if semaphore is not None else nullcontext():
             model_response = await model.achat(
@@ -63,11 +65,12 @@ async def rate_relevancy(
             logger.warning("Error parsing json response, defaulting to rating 1")
             ratings.append(1)
         llm_calls += 1
-        prompt_tokens += tokenizer.num_tokens(messages[0]["content"])
+        prompt_tokens += prompt_token_count  # Only add precomputed prompt tokens
         output_tokens += tokenizer.num_tokens(response)
-    # select the decision with the most votes
-    options, counts = np.unique(ratings, return_counts=True)
-    rating = int(options[np.argmax(counts)])
+
+    # select the decision with the most votes (use Counter for better performance and lower mem usage)
+    count = Counter(ratings)
+    rating = count.most_common(1)[0][0]
     return {
         "rating": rating,
         "ratings": ratings,
