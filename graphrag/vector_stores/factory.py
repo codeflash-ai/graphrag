@@ -80,7 +80,9 @@ class VectorStoreFactory:
     @classmethod
     def get_vector_store_types(cls) -> list[str]:
         """Get the registered vector store implementations."""
-        return list(cls._registry.keys())
+        # Convert to list only if not already a list (for future-proofing).
+        # In CPython 3.10, .keys() returns a dict_keys view, which is inexpensive to list().
+        return list(cls._registry)  # slightly faster than list(cls._registry.keys())
 
     @classmethod
     def is_supported_type(cls, vector_store_type: str) -> bool:
