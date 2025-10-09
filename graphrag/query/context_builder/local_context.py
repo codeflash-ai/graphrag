@@ -104,26 +104,27 @@ def build_covariates_context(
     if len(selected_entities) == 0 or len(covariates) == 0:
         return "", pd.DataFrame()
 
-    selected_covariates = list[Covariate]()
-    record_df = pd.DataFrame()
+    # Use set for fast lookup of selected entity titles
+    selected_entity_titles = {entity.title for entity in selected_entities}
 
-    # add context header
-    current_context_text = f"-----{context_name}-----" + "\n"
+    # Select covariates by subject_id in a single pass
+    selected_covariates = [
+        cov for cov in covariates if cov.subject_id in selected_entity_titles
+    ]
 
-    # add header
+    # attributes and header setup
     header = ["id", "entity"]
     attributes = covariates[0].attributes or {} if len(covariates) > 0 else {}
     attribute_cols = list(attributes.keys()) if len(covariates) > 0 else []
     header.extend(attribute_cols)
-    current_context_text += column_delimiter.join(header) + "\n"
+
+    current_context_text = (
+        f"-----{context_name}-----" + "\n" + column_delimiter.join(header) + "\n"
+    )
     current_tokens = tokenizer.num_tokens(current_context_text)
 
-    all_context_records = [header]
-    for entity in selected_entities:
-        selected_covariates.extend([
-            cov for cov in covariates if cov.subject_id == entity.title
-        ])
-
+    # Prepare all records up to the token budget
+    all_context_records = []
     for covariate in selected_covariates:
         new_context = [
             covariate.short_id if covariate.short_id else "",
@@ -139,18 +140,17 @@ def build_covariates_context(
 
         new_context_text = column_delimiter.join(new_context) + "\n"
         new_tokens = tokenizer.num_tokens(new_context_text)
+        # Check token budget before adding
         if current_tokens + new_tokens > max_context_tokens:
             break
         current_context_text += new_context_text
         all_context_records.append(new_context)
         current_tokens += new_tokens
 
-        if len(all_context_records) > 1:
-            record_df = pd.DataFrame(
-                all_context_records[1:], columns=cast("Any", all_context_records[0])
-            )
-        else:
-            record_df = pd.DataFrame()
+    if all_context_records:
+        record_df = pd.DataFrame(all_context_records, columns=cast("Any", header))
+    else:
+        record_df = pd.DataFrame()
 
     return current_context_text, record_df
 
