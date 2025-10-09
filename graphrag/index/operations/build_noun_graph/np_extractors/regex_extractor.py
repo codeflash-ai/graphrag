@@ -57,6 +57,15 @@ class RegexENNounPhraseExtractor(BaseNounPhraseExtractor):
         nltk.corpus.brown.ensure_loaded()
         nltk.corpus.treebank.ensure_loaded()
 
+        # Cache exclude_nouns as a set for faster lookup in _tag_noun_phrases
+        self._exclude_nouns_set = set(self.exclude_nouns)
+
+        # Precompile regex for token splitting
+        self._token_split_re = re.compile(r"[\s]+")
+
+        # Precompile regex for valid token
+        self._valid_token_re = re.compile(r"^[a-zA-Z0-9\-]+\n?$")
+
     def extract(
         self,
         text: str,
@@ -92,27 +101,48 @@ class RegexENNounPhraseExtractor(BaseNounPhraseExtractor):
         """Extract attributes of a noun chunk, to be used for filtering."""
         if all_proper_nouns is None:
             all_proper_nouns = []
-        tokens = [token for token in re.split(r"[\s]+", noun_phrase) if len(token) > 0]
+
+        # Use precompiled pattern for splitting, avoids compile time per call
+        tokens = [token for token in self._token_split_re.split(noun_phrase) if token]
+
+        # Use set lookup for exclude_nouns (cached in __init__)
         cleaned_tokens = [
-            token for token in tokens if token.upper() not in self.exclude_nouns
+            token for token in tokens if token.upper() not in self._exclude_nouns_set
         ]
-        has_proper_nouns = any(
-            token.upper() in all_proper_nouns for token in cleaned_tokens
+
+        # Use set for proper noun lookup if input is non-empty, avoids repeated list search
+        all_proper_nouns_set = set(all_proper_nouns) if all_proper_nouns else set()
+        has_proper_nouns = bool(
+            all_proper_nouns_set
+            and any(token.upper() in all_proper_nouns_set for token in cleaned_tokens)
         )
+
+        # Inline compound word logic, avoid repeated strip & split
         has_compound_words = any(
             "-" in token
             and len(token.strip()) > 1
-            and len(token.strip().split("-")) > 1
+            and len(token.strip().split("-", 1)) > 1
             for token in cleaned_tokens
         )
-        has_valid_tokens = all(
-            re.match(r"^[a-zA-Z0-9\-]+\n?$", token) for token in cleaned_tokens
-        ) and all(len(token) <= self.max_word_length for token in cleaned_tokens)
+
+        # Combine checks in a single loop to minimize iteration, reduce regex & len calls
+        valid_and_length = True
+        max_word_length = self.max_word_length
+        valid_token_re = self._valid_token_re
+        for token in cleaned_tokens:
+            if not valid_token_re.match(token) or len(token) > max_word_length:
+                valid_and_length = False
+                break
+        has_valid_tokens = valid_and_length
+
+        # Use join over generator, and process replace+upper in the least possible steps
+        cleaned_text = (
+            self.word_delimiter.join(cleaned_tokens).replace("\n", "").upper()
+        )
+
         return {
             "cleaned_tokens": cleaned_tokens,
-            "cleaned_text": self.word_delimiter.join(token for token in cleaned_tokens)
-            .replace("\n", "")
-            .upper(),
+            "cleaned_text": cleaned_text,
             "has_proper_nouns": has_proper_nouns,
             "has_compound_words": has_compound_words,
             "has_valid_tokens": has_valid_tokens,
