@@ -76,10 +76,11 @@ class CosmosDBVectorStore(BaseVectorStore):
 
     def _database_exists(self) -> bool:
         """Check if the database exists."""
-        existing_database_names = [
-            database["id"] for database in self._cosmos_client.list_databases()
-        ]
-        return self._database_name in existing_database_names
+        # Avoid constructing a potentially large intermediate list just to check for membership
+        for database in self._cosmos_client.list_databases():
+            if self._database_name == database["id"]:
+                return True
+        return False
 
     def _create_container(self) -> None:
         """Create the container if it doesn't exist."""
