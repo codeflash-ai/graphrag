@@ -14,7 +14,10 @@ def is_compound(tokens: list[str]) -> bool:
 
 def has_valid_token_length(tokens: list[str], max_length: int) -> bool:
     """Check if all tokens have valid length."""
-    return all(len(token) <= max_length for token in tokens)
+    for token in tokens:
+        if len(token) > max_length:
+            return False
+    return True
 
 
 def is_valid_entity(entity: tuple[str, str], tokens: list[str]) -> bool:
