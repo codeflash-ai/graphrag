@@ -13,6 +13,9 @@ from graphrag.cache.pipeline_cache import PipelineCache
 from graphrag.callbacks.noop_workflow_callbacks import NoopWorkflowCallbacks
 from graphrag.callbacks.workflow_callbacks import WorkflowCallbacks
 from graphrag.config.enums import AsyncType
+from graphrag.index.operations.summarize_communities.strategies import (
+    run_graph_intelligence,
+)
 from graphrag.index.operations.summarize_communities.typing import (
     CommunityReport,
     CommunityReportsStrategy,
@@ -120,10 +123,6 @@ def load_strategy(
     """Load strategy method definition."""
     match strategy:
         case CreateCommunityReportsStrategyType.graph_intelligence:
-            from graphrag.index.operations.summarize_communities.strategies import (
-                run_graph_intelligence,
-            )
-
             return run_graph_intelligence
         case _:
             msg = f"Unknown strategy: {strategy}"
