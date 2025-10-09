@@ -31,7 +31,7 @@ async def write_table_to_storage(
     table: pd.DataFrame, name: str, storage: PipelineStorage
 ) -> None:
     """Write a table to storage."""
-    await storage.set(f"{name}.parquet", table.to_parquet())
+    await storage.set(f"{name}.parquet", table.to_parquet(index=False))
 
 
 async def delete_table_from_storage(name: str, storage: PipelineStorage) -> None:
