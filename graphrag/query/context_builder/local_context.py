@@ -255,7 +255,7 @@ def _filter_relationships(
 
     # within out-of-network relationships, prioritize mutual relationships
     # (i.e. relationships with out-network entities that are shared with multiple selected entities)
-    selected_entity_names = [entity.title for entity in selected_entities]
+    selected_entity_names = {entity.title for entity in selected_entities}
     out_network_source_names = [
         relationship.source
         for relationship in out_network_relationships
@@ -266,31 +266,23 @@ def _filter_relationships(
         for relationship in out_network_relationships
         if relationship.target not in selected_entity_names
     ]
-    out_network_entity_names = list(
-        set(out_network_source_names + out_network_target_names)
-    )
-    out_network_entity_links = defaultdict(int)
-    for entity_name in out_network_entity_names:
-        targets = [
-            relationship.target
-            for relationship in out_network_relationships
-            if relationship.source == entity_name
-        ]
-        sources = [
-            relationship.source
-            for relationship in out_network_relationships
-            if relationship.target == entity_name
-        ]
-        out_network_entity_links[entity_name] = len(set(targets + sources))
+    out_network_entity_names = set(out_network_source_names + out_network_target_names)
+
+    out_network_entity_links = defaultdict(set)
+    for relationship in out_network_relationships:
+        if relationship.source not in selected_entity_names:
+            out_network_entity_links[relationship.source].add(relationship.target)
+        if relationship.target not in selected_entity_names:
+            out_network_entity_links[relationship.target].add(relationship.source)
 
     # sort out-network relationships by number of links and rank_attributes
     for rel in out_network_relationships:
         if rel.attributes is None:
             rel.attributes = {}
         rel.attributes["links"] = (
-            out_network_entity_links[rel.source]
+            len(out_network_entity_links[rel.source])
             if rel.source in out_network_entity_links
-            else out_network_entity_links[rel.target]
+            else len(out_network_entity_links[rel.target])
         )
 
     # sort by attributes[links] first, then by ranking_attribute
