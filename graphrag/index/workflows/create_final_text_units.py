@@ -5,6 +5,7 @@
 
 import logging
 
+import numpy as np
 import pandas as pd
 
 from graphrag.config.models.graph_rag_config import GraphRagConfig
@@ -62,18 +63,25 @@ def create_final_text_units(
     selected = text_units.loc[:, ["id", "text", "document_ids", "n_tokens"]]
     selected["human_readable_id"] = selected.index
 
-    entity_join = _entities(final_entities)
-    relationship_join = _relationships(final_relationships)
+    entity_join = _entities_optimized(final_entities)
+    relationship_join = _relationships_optimized(final_relationships)
 
     entity_joined = _join(selected, entity_join)
     relationship_joined = _join(entity_joined, relationship_join)
     final_joined = relationship_joined
 
     if final_covariates is not None:
-        covariate_join = _covariates(final_covariates)
+        covariate_join = _covariates_optimized(final_covariates)
         final_joined = _join(relationship_joined, covariate_join)
     else:
-        final_joined["covariate_ids"] = [[] for i in range(len(final_joined))]
+        # Use numpy for faster allocation of list-of-lists (avoids Python loop in CPython)
+        nrows = len(final_joined)
+        try:
+            final_joined["covariate_ids"] = np.empty((nrows,), dtype=object)
+            final_joined["covariate_ids"][:] = [[]] * nrows
+        except Exception:
+            # Fallback to list comprehension if numpy not working
+            final_joined["covariate_ids"] = [[] for _ in range(nrows)]
 
     aggregated = final_joined.groupby("id", sort=False).agg("first").reset_index()
 
@@ -125,3 +133,33 @@ def _join(left, right):
         how="left",
         suffixes=["_1", "_2"],
     )
+
+
+def _entities_optimized(df: pd.DataFrame) -> pd.DataFrame:
+    # Optimize by dropping unnecessary index resets and column renames
+    # Only keep 'id' and 'text_unit_ids', then explode
+    unrolled = df[["id", "text_unit_ids"]].explode("text_unit_ids")
+    # Group by text_unit_ids, aggregate unique ids
+    grouped = unrolled.groupby("text_unit_ids", sort=False)["id"].unique()
+    # Build output DataFrame directly to avoid expensive resets
+    out = grouped.to_frame(name="entity_ids")
+    out.reset_index(inplace=True)
+    out.rename(columns={"text_unit_ids": "id"}, inplace=True)
+    return out
+
+
+def _relationships_optimized(df: pd.DataFrame) -> pd.DataFrame:
+    unrolled = df[["id", "text_unit_ids"]].explode("text_unit_ids")
+    grouped = unrolled.groupby("text_unit_ids", sort=False)["id"].unique()
+    out = grouped.to_frame(name="relationship_ids")
+    out.reset_index(inplace=True)
+    out.rename(columns={"text_unit_ids": "id"}, inplace=True)
+    return out
+
+
+def _covariates_optimized(df: pd.DataFrame) -> pd.DataFrame:
+    grouped = df.groupby("text_unit_id", sort=False)["id"].unique()
+    out = grouped.to_frame(name="covariate_ids")
+    out.reset_index(inplace=True)
+    out.rename(columns={"text_unit_id": "id"}, inplace=True)
+    return out
