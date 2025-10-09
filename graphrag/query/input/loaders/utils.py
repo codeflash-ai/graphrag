@@ -75,14 +75,16 @@ def to_optional_list(
         return None
     if isinstance(value, np.ndarray):
         value = value.tolist()
-    if isinstance(value, str):
+    elif isinstance(value, str):
         value = [value]
-    if not isinstance(value, list):
+    elif not isinstance(value, list):
         msg = f"value is not a list: {value} ({type(value)})"
         raise TypeError(msg)
     if item_type is not None:
+        # Avoid attribute lookup on each iteration for performance
+        _isinstance = isinstance
         for v in value:
-            if not isinstance(v, item_type):
+            if not _isinstance(v, item_type):
                 msg = f"list item is not [{item_type}]: {v} ({type(v)})"
                 raise TypeError(msg)
     return value
