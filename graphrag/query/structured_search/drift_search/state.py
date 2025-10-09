@@ -140,9 +140,10 @@ class QueryState:
         """Return the token count of the action."""
         llm_calls, prompt_tokens, output_tokens = 0, 0, 0
         for action in self.graph.nodes:
-            llm_calls += action.metadata["llm_calls"]
-            prompt_tokens += action.metadata["prompt_tokens"]
-            output_tokens += action.metadata["output_tokens"]
+            meta = action.metadata
+            llm_calls += meta["llm_calls"]
+            prompt_tokens += meta["prompt_tokens"]
+            output_tokens += meta["output_tokens"]
         return {
             "llm_calls": llm_calls,
             "prompt_tokens": prompt_tokens,
