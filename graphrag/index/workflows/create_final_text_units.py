@@ -108,14 +108,10 @@ def _relationships(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _covariates(df: pd.DataFrame) -> pd.DataFrame:
-    selected = df.loc[:, ["id", "text_unit_id"]]
-
-    return (
-        selected.groupby("text_unit_id", sort=False)
-        .agg(covariate_ids=("id", "unique"))
-        .reset_index()
-        .rename(columns={"text_unit_id": "id"})
-    )
+    grouped = df.groupby("text_unit_id", sort=False)["id"].unique()
+    result = grouped.reset_index()
+    result.columns = ["id", "covariate_ids"]
+    return result
 
 
 def _join(left, right):
