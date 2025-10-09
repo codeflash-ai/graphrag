@@ -3,7 +3,7 @@
 
 """A module containing _get_num_total, chunk, run_strategy and load_strategy methods definitions."""
 
-from typing import Any, cast
+from typing import cast
 
 import pandas as pd
 
@@ -55,26 +55,19 @@ def chunk_text(
     ```
     """
     strategy_exec = load_strategy(strategy)
-
     num_total = _get_num_total(input, column)
     tick = progress_ticker(callbacks.progress, num_total)
-
-    # collapse the config back to a single object to support "polymorphic" function call
     config = ChunkingConfig(size=size, overlap=overlap, encoding_model=encoding_model)
-
+    # Apply directly to the column to avoid unnecessary DataFrame row object allocation
     return cast(
         "pd.Series",
-        input.apply(
-            cast(
-                "Any",
-                lambda x: run_strategy(
-                    strategy_exec,
-                    x[column],
-                    config,
-                    tick,
-                ),
-            ),
-            axis=1,
+        input[column].map(
+            lambda value: run_strategy(
+                strategy_exec,
+                value,
+                config,
+                tick,
+            )
         ),
     )
 
@@ -131,10 +124,12 @@ def load_strategy(strategy: ChunkStrategyType) -> ChunkStrategy:
 
 
 def _get_num_total(output: pd.DataFrame, column: str) -> int:
-    num_total = 0
-    for row in output[column]:
-        if isinstance(row, str):
-            num_total += 1
-        else:
-            num_total += len(row)
+    # Vectorized count for improved efficiency
+    col = output[column]
+    # Boolean mask for str values
+    is_str = col.apply(lambda x: isinstance(x, str))
+    # Sum 1 for strings, and for non-strings (assumed to be iterable/list-like), sum their lengths
+    num_total = is_str.sum()
+    if not is_str.all():
+        num_total += col[~is_str].apply(len).sum()
     return num_total
