@@ -17,6 +17,8 @@ from graphrag.storage.pipeline_storage import (
     get_timestamp_formatted_with_local_tz,
 )
 
+_CONTAINER_NAME_REGEX = re.compile(r"^[a-z0-9-]+$")
+
 logger = logging.getLogger(__name__)
 
 
@@ -333,9 +335,10 @@ def validate_blob_container_name(container_name: str):
         bool: True if valid, False otherwise.
     """
     # Check the length of the name
-    if len(container_name) < 3 or len(container_name) > 63:
+    container_name_len = len(container_name)
+    if container_name_len < 3 or container_name_len > 63:
         return ValueError(
-            f"Container name must be between 3 and 63 characters in length. Name provided was {len(container_name)} characters long."
+            f"Container name must be between 3 and 63 characters in length. Name provided was {container_name_len} characters long."
         )
 
     # Check if the name starts with a letter or number
@@ -345,7 +348,7 @@ def validate_blob_container_name(container_name: str):
         )
 
     # Check for valid characters (letters, numbers, hyphen) and lowercase letters
-    if not re.match(r"^[a-z0-9-]+$", container_name):
+    if _CONTAINER_NAME_REGEX.match(container_name) is None:
         return ValueError(
             f"Container name must only contain:\n- lowercase letters\n- numbers\n- or hyphens\nName provided was {container_name}."
         )
