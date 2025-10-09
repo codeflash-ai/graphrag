@@ -28,8 +28,11 @@ def _prepare_records(df: pd.DataFrame) -> list[dict]:
 
     We rename the reset index column to 'Index' for consistency.
     """
-    df_reset = df.reset_index().rename(columns={"index": "Index"})
-    return df_reset.to_dict("records")
+    # Only reset index/rename if index is not the default RangeIndex
+    if not isinstance(df.index, pd.RangeIndex) or "index" in df.columns:
+        df_reset = df.reset_index().rename(columns={"index": "Index"})
+        return df_reset.to_dict("records")
+    return df.to_dict("records")
 
 
 def read_entities(
@@ -167,7 +170,7 @@ def read_communities(
             id=to_str(row, id_col),
             short_id=to_optional_str(row, short_id_col)
             if short_id_col
-            else str(row["Index"]),
+            else str(row.get("Index", i)),
             title=to_str(row, title_col),
             level=to_str(row, level_col),
             entity_ids=to_optional_list(row, entities_col, item_type=str),
@@ -184,7 +187,7 @@ def read_communities(
                 else None
             ),
         )
-        for row in records
+        for i, row in enumerate(records)
     ]
 
 

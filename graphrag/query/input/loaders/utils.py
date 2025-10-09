@@ -57,10 +57,10 @@ def to_list(
         msg = f"value is not a list: {value} ({type(value)})"
         raise TypeError(msg)
     if item_type is not None:
-        for v in value:
-            if not isinstance(v, item_type):
-                msg = f"list item is not [{item_type}]: {v} ({type(v)})"
-                raise TypeError(msg)
+        if any(not isinstance(v, item_type) for v in value):
+            v = next(v for v in value if not isinstance(v, item_type))
+            msg = f"list item is not [{item_type}]: {v} ({type(v)})"
+            raise TypeError(msg)
     return value
 
 
@@ -73,18 +73,18 @@ def to_optional_list(
     value = data[column_name]
     if value is None:
         return None
-    if isinstance(value, np.ndarray):
-        value = value.tolist()
     if isinstance(value, str):
         value = [value]
+    elif isinstance(value, np.ndarray):
+        value = value.tolist()
     if not isinstance(value, list):
         msg = f"value is not a list: {value} ({type(value)})"
         raise TypeError(msg)
     if item_type is not None:
-        for v in value:
-            if not isinstance(v, item_type):
-                msg = f"list item is not [{item_type}]: {v} ({type(v)})"
-                raise TypeError(msg)
+        if any(not isinstance(v, item_type) for v in value):
+            v = next(v for v in value if not isinstance(v, item_type))
+            msg = f"list item is not [{item_type}]: {v} ({type(v)})"
+            raise TypeError(msg)
     return value
 
 
@@ -175,13 +175,13 @@ def to_optional_dict(
         msg = f"value is not a dict: {value} ({type(value)})"
         raise TypeError(msg)
     if key_type is not None:
-        for k in value:
-            if not isinstance(k, key_type):
-                msg = f"dict key is not [{key_type}]: {k} ({type(k)})"
-                raise TypeError(msg)
+        if any(not isinstance(k, key_type) for k in value):
+            k = next(k for k in value if not isinstance(k, key_type))
+            msg = f"dict key is not [{key_type}]: {k} ({type(k)})"
+            raise TypeError(msg)
     if value_type is not None:
-        for v in value.values():
-            if not isinstance(v, value_type):
-                msg = f"dict value is not [{value_type}]: {v} ({type(v)})"
-                raise TypeError(msg)
+        if any(not isinstance(v, value_type) for v in value.values()):
+            v = next(v for v in value.values() if not isinstance(v, value_type))
+            msg = f"dict value is not [{value_type}]: {v} ({type(v)})"
+            raise TypeError(msg)
     return value
