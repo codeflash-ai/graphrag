@@ -14,10 +14,19 @@ def explode_communities(
     communities: pd.DataFrame, entities: pd.DataFrame
 ) -> pd.DataFrame:
     """Explode a list of communities into nodes for filtering."""
-    community_join = communities.explode("entity_ids").loc[
-        :, ["community", "level", "entity_ids"]
-    ]
-    nodes = entities.merge(
-        community_join, left_on="id", right_on="entity_ids", how="left"
+    # Move filtering columns selection before explode to reduce unnecessary data in memory
+    community_join = communities[["community", "level", "entity_ids"]].explode(
+        "entity_ids", ignore_index=True
     )
-    return nodes.loc[nodes.loc[:, COMMUNITY_ID] != -1]
+    # Use merge with suffixes to avoid creating unnecessary duplicate columns
+    nodes = pd.merge(
+        entities,
+        community_join,
+        left_on="id",
+        right_on="entity_ids",
+        how="left",
+        copy=False,
+    )
+    # Use Boolean indexing on DataFrame to avoid using .loc twice
+    res = nodes[nodes[COMMUNITY_ID] != -1]
+    return res
