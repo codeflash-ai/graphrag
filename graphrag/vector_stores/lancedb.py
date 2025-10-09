@@ -118,6 +118,7 @@ class LanceDBVectorStore(BaseVectorStore):
         self, query_embedding: list[float] | np.ndarray, k: int = 10, **kwargs: Any
     ) -> list[VectorStoreSearchResult]:
         """Perform a vector-based similarity search."""
+        # Convert query_embedding only if not np.ndarray; saves unnecessary conversion
         if self.query_filter:
             docs = (
                 self.document_collection.search(
@@ -128,7 +129,12 @@ class LanceDBVectorStore(BaseVectorStore):
                 .to_list()
             )
         else:
-            query_embedding = np.array(query_embedding, dtype=np.float32)
+            # Efficiently convert only if not already array of correct dtype
+            if not (
+                isinstance(query_embedding, np.ndarray)
+                and query_embedding.dtype == np.float32
+            ):
+                query_embedding = np.asarray(query_embedding, dtype=np.float32)
 
             docs = (
                 self.document_collection.search(
@@ -137,18 +143,35 @@ class LanceDBVectorStore(BaseVectorStore):
                 .limit(k)
                 .to_list()
             )
-        return [
-            VectorStoreSearchResult(
-                document=VectorStoreDocument(
-                    id=doc[self.id_field],
-                    text=doc[self.text_field],
-                    vector=doc[self.vector_field],
-                    attributes=json.loads(doc[self.attributes_field]),
-                ),
-                score=1 - abs(float(doc["_distance"])),
+
+        # Pre-bind local variables for field access to minimize Python attribute lookups
+        id_field = self.id_field
+        text_field = self.text_field
+        vector_field = self.vector_field
+        attributes_field = self.attributes_field
+
+        # Convert mapping to local for tight loop
+        loads = json.loads
+        VectorStoreDocument_ = VectorStoreDocument
+        VectorStoreSearchResult_ = VectorStoreSearchResult
+
+        # Avoid repeated attribute/string lookups inside listcomp
+        # This can provide measurable gains for tight loops on large result sets
+        results = []
+        append = results.append
+        for doc in docs:
+            append(
+                VectorStoreSearchResult_(
+                    document=VectorStoreDocument_(
+                        id=doc[id_field],
+                        text=doc[text_field],
+                        vector=doc[vector_field],
+                        attributes=loads(doc[attributes_field]),
+                    ),
+                    score=1 - abs(float(doc["_distance"])),
+                )
             )
-            for doc in docs
-        ]
+        return results
 
     def similarity_search_by_text(
         self, text: str, text_embedder: TextEmbedder, k: int = 10, **kwargs: Any
