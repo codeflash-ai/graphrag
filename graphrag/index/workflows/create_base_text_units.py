@@ -5,7 +5,7 @@
 
 import json
 import logging
-from typing import Any, cast
+from typing import cast
 
 import pandas as pd
 
@@ -72,7 +72,7 @@ def create_base_text_units(
     if "metadata" in documents:
         agg_dict["metadata"] = "first"  # type: ignore
 
-    aggregated = (
+    grouped = (
         (
             sort.groupby(group_by_columns, sort=False)
             if len(group_by_columns) > 0
@@ -81,9 +81,14 @@ def create_base_text_units(
         .agg(agg_dict)
         .reset_index()
     )
-    aggregated.rename(columns={"text_with_ids": "texts"}, inplace=True)
+    grouped.rename(columns={"text_with_ids": "texts"}, inplace=True)
 
-    def chunker(row: pd.Series) -> Any:
+    # More efficient row-wise processing via iteration and accumulation
+    total_rows = len(grouped)
+    logger.info("Starting chunking process for %d documents", total_rows)
+
+    rows_out = []
+    for idx, row in grouped.iterrows():
         line_delimiter = ".\n"
         metadata_str = ""
         metadata_tokens = 0
@@ -124,23 +129,12 @@ def create_base_text_units(
                         (chunk[0], metadata_str + chunk[1], chunk[2]) if chunk else None
                     )
 
-        row["chunks"] = chunked
-        return row
+        logger.info("chunker progress:  %d/%d", idx + 1, total_rows)
+        # Each output row is a dict to build a new DataFrame after processing
+        row_out = {**{col: row[col] for col in group_by_columns}, "chunks": chunked}
+        rows_out.append(row_out)
 
-    # Track progress of row-wise apply operation
-    total_rows = len(aggregated)
-    logger.info("Starting chunking process for %d documents", total_rows)
-
-    def chunker_with_logging(row: pd.Series, row_index: int) -> Any:
-        """Add logging to chunker execution."""
-        result = chunker(row)
-        logger.info("chunker progress:  %d/%d", row_index + 1, total_rows)
-        return result
-
-    aggregated = aggregated.apply(
-        lambda row: chunker_with_logging(row, row.name), axis=1
-    )
-
+    aggregated = pd.DataFrame(rows_out)
     aggregated = cast("pd.DataFrame", aggregated[[*group_by_columns, "chunks"]])
     aggregated = aggregated.explode("chunks")
     aggregated.rename(
