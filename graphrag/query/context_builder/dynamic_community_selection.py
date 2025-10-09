@@ -6,7 +6,6 @@
 import asyncio
 import logging
 from collections import Counter
-from copy import deepcopy
 from time import time
 from typing import Any
 
@@ -75,7 +74,8 @@ class DynamicCommunitySelection:
             query: the query to rate against
         """
         start = time()
-        queue = deepcopy(self.starting_communities)
+        # Replace deepcopy with fast, cheap shallow copy (list copy)
+        queue = list(self.starting_communities)
         level = 0
 
         ratings = {}  # store the ratings for each community
@@ -106,6 +106,9 @@ class DynamicCommunitySelection:
             ])
 
             communities_to_rate = []
+            # Prebind vars for faster attribute lookup
+            add_rel = relevant_communities.add
+            discard_rel = relevant_communities.discard
             for community, result in zip(queue, gather_results, strict=True):
                 rating = result["rating"]
                 logger.debug(
@@ -118,11 +121,11 @@ class DynamicCommunitySelection:
                 llm_info["prompt_tokens"] += result["prompt_tokens"]
                 llm_info["output_tokens"] += result["output_tokens"]
                 if rating >= self.threshold:
-                    relevant_communities.add(community)
+                    add_rel(community)
+                    community_obj = self.communities.get(community)
                     # find children nodes of the current node and append them to the queue
-                    # TODO check why some sub_communities are NOT in report_df
-                    if community in self.communities:
-                        for child in self.communities[community].children:
+                    if community_obj:
+                        for child in community_obj.children:
                             if child in self.reports:
                                 communities_to_rate.append(child)
                             else:
@@ -131,8 +134,8 @@ class DynamicCommunitySelection:
                                     child,
                                 )
                     # remove parent node if the current node is deemed relevant
-                    if not self.keep_parent and community in self.communities:
-                        relevant_communities.discard(self.communities[community].parent)
+                    if not self.keep_parent and community_obj:
+                        discard_rel(community_obj.parent)
             queue = communities_to_rate
             level += 1
             if (
