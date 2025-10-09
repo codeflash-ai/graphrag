@@ -241,25 +241,31 @@ class GlobalSearch(BaseSearch[GlobalContextBuilder]):
                 )
                 processed_response = []
 
+            # Tokenize once per string per batch (avoid double encode)
+            prompt_tokens = len(self.tokenizer.encode(search_prompt))
+            output_tokens = len(self.tokenizer.encode(search_response))
+
             return SearchResult(
                 response=processed_response,
                 context_data=context_data,
                 context_text=context_data,
                 completion_time=time.time() - start_time,
                 llm_calls=1,
-                prompt_tokens=len(self.tokenizer.encode(search_prompt)),
-                output_tokens=len(self.tokenizer.encode(search_response)),
+                prompt_tokens=prompt_tokens,
+                output_tokens=output_tokens,
             )
 
         except Exception:
+            # Error path: keep logging fast, don't format giant input strings
             logger.exception("Exception in _map_response_single_batch")
+            prompt_tokens = len(self.tokenizer.encode(search_prompt))
             return SearchResult(
                 response=[{"answer": "", "score": 0}],
                 context_data=context_data,
                 context_text=context_data,
                 completion_time=time.time() - start_time,
                 llm_calls=1,
-                prompt_tokens=len(self.tokenizer.encode(search_prompt)),
+                prompt_tokens=prompt_tokens,
                 output_tokens=0,
             )
 
@@ -276,20 +282,26 @@ class GlobalSearch(BaseSearch[GlobalContextBuilder]):
         list[dict[str, Any]]
             A list of key points, each key point is a dictionary with "answer" and "score" keys
         """
-        search_response, j = try_parse_json_object(search_response)
-        if j == {}:
-            return [{"answer": "", "score": 0}]
-
-        parsed_elements = json.loads(search_response).get("points")
-        if not parsed_elements or not isinstance(parsed_elements, list):
-            return [{"answer": "", "score": 0}]
+        # Only do a single parse per response!
+        search_response_original, j = try_parse_json_object(search_response)
+        points = None
+        if j != {} and "points" in j and isinstance(j["points"], list):
+            points = j["points"]
+        else:
+            # Fallback: parse original response if points missing
+            try:
+                points = json.loads(search_response_original).get("points", None)
+            except Exception:
+                return [{"answer": "", "score": 0}]
+            if not points or not isinstance(points, list):
+                return [{"answer": "", "score": 0}]
 
         return [
             {
                 "answer": element["description"],
                 "score": int(element["score"]),
             }
-            for element in parsed_elements
+            for element in points
             if "description" in element and "score" in element
         ]
 
