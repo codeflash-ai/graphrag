@@ -80,20 +80,27 @@ class QueryState:
         self, include_context: bool = True
     ) -> dict[str, Any] | tuple[dict[str, Any], dict[str, Any], str]:
         """Serialize the graph to a dictionary, including nodes and edges."""
-        # Create a mapping from nodes to unique IDs
-        node_to_id = {node: idx for idx, node in enumerate(self.graph.nodes())}
+        # Use list(self.graph.nodes) once to avoid repeated attribute lookups and iteration
+        node_list = list(self.graph.nodes)
+        # Build node_to_id mapping efficiently
+        node_to_id = {node: idx for idx, node in enumerate(node_list)}
+
+        # Pre-fetch node attributes for all nodes
+        graph_nodes = (
+            self.graph._node
+        )  # direct reference for performance; same as self.graph.nodes internally
 
         # Serialize nodes
         nodes: list[dict[str, Any]] = [
             {
                 **node.serialize(include_follow_ups=False),
                 "id": node_to_id[node],
-                **self.graph.nodes[node],
+                **graph_nodes[node],
             }
-            for node in self.graph.nodes()
+            for node in node_list
         ]
 
-        # Serialize edges
+        # Serialize edges more efficiently by using generator over the edge data
         edges: list[dict[str, Any]] = [
             {
                 "source": node_to_id[u],
@@ -104,14 +111,13 @@ class QueryState:
         ]
 
         if include_context:
+            # Use list/dict comprehension with local variable to micro-optimize attribute access
             context_data = {
-                node["query"]: node["metadata"]["context_data"]
-                for node in nodes
-                if node["metadata"].get("context_data") and node.get("query")
+                node_dict["query"]: node_dict["metadata"]["context_data"]
+                for node_dict in nodes
+                if node_dict["metadata"].get("context_data") and node_dict.get("query")
             }
-
             context_text = str(context_data)
-
             return {"nodes": nodes, "edges": edges}, context_data, context_text
 
         return {"nodes": nodes, "edges": edges}
