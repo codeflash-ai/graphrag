@@ -28,8 +28,10 @@ def _prepare_records(df: pd.DataFrame) -> list[dict]:
 
     We rename the reset index column to 'Index' for consistency.
     """
-    df_reset = df.reset_index().rename(columns={"index": "Index"})
-    return df_reset.to_dict("records")
+    # Directly assign 'Index' from current index to avoid DataFrame copy via reset_index
+    df = df.copy()
+    df["Index"] = df.index
+    return df.to_dict("records")
 
 
 def read_entities(

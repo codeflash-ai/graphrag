@@ -80,7 +80,8 @@ def to_optional_list(
     if not isinstance(value, list):
         msg = f"value is not a list: {value} ({type(value)})"
         raise TypeError(msg)
-    if item_type is not None:
+    if item_type is not None and not all(isinstance(v, item_type) for v in value):
+        # Raises only on the first type error encountered for behavioral preservation
         for v in value:
             if not isinstance(v, item_type):
                 msg = f"list item is not [{item_type}]: {v} ({type(v)})"
@@ -111,7 +112,7 @@ def to_optional_int(data: Mapping[str, Any], column_name: str | None) -> int | N
     if not isinstance(value, int):
         msg = f"value is not an int: {value} ({type(value)})"
         raise TypeError(msg)
-    return int(value)
+    return value
 
 
 def to_float(data: Mapping[str, Any], column_name: str | None) -> float:
