@@ -37,40 +37,35 @@ def path_autocomplete(
     """Autocomplete file and directory paths."""
 
     def wildcard_match(string: str, pattern: str) -> bool:
+        # Precompiled regex is not applicable because "pattern" is dynamic per call
         regex = re.escape(pattern).replace(r"\?", ".").replace(r"\*", ".*")
         return re.fullmatch(regex, string) is not None
 
-    from pathlib import Path
-
     def completer(incomplete: str) -> list[str]:
-        # List items in the current directory as Path objects
-        items = Path().iterdir()
+        # Use os.scandir for more efficient directory listing and property queries
         completions = []
-
-        for item in items:
-            # Filter based on file/directory properties
-            if not file_okay and item.is_file():
-                continue
-            if not dir_okay and item.is_dir():
-                continue
-            if readable and not os.access(item, os.R_OK):
-                continue
-            if writable and not os.access(item, os.W_OK):
-                continue
-
-            # Append the name of the matching item
-            completions.append(item.name)
+        with os.scandir(".") as entries:
+            for entry in entries:
+                is_file = entry.is_file(follow_symlinks=True)
+                is_dir = entry.is_dir(follow_symlinks=True)
+                # Filter based on file/directory properties
+                if not file_okay and is_file:
+                    continue
+                if not dir_okay and is_dir:
+                    continue
+                # os.access works on file names directly
+                if readable and not os.access(entry.path, os.R_OK):
+                    continue
+                if writable and not os.access(entry.path, os.W_OK):
+                    continue
+                completions.append(entry.name)
 
         # Apply wildcard matching if required
-        if match_wildcard:
-            completions = filter(
-                lambda i: wildcard_match(i, match_wildcard)
-                if match_wildcard
-                else False,
-                completions,
-            )
+        if match_wildcard is not None:
+            completions = [i for i in completions if wildcard_match(i, match_wildcard)]
 
         # Return completions that start with the given incomplete string
+        # (using str.startswith is efficient for this case)
         return [i for i in completions if i.startswith(incomplete)]
 
     return completer
