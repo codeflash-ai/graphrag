@@ -19,38 +19,64 @@ def get_context_string(
 ) -> str:
     """Concatenate structured data into a context string."""
     contexts = []
+    # Faster filtering using list comprehension
     if sub_community_reports:
-        sub_community_reports = [
+        # Avoid repeated use of str.strip and dictionary lookup
+        id_key = schemas.COMMUNITY_ID
+        filtered_reports = [
             report
             for report in sub_community_reports
-            if schemas.COMMUNITY_ID in report
-            and report[schemas.COMMUNITY_ID]
-            and str(report[schemas.COMMUNITY_ID]).strip() != ""
-        ]
-        report_df = pd.DataFrame(sub_community_reports).drop_duplicates()
-        if not report_df.empty:
-            if report_df[schemas.COMMUNITY_ID].dtype == float:
-                report_df[schemas.COMMUNITY_ID] = report_df[
-                    schemas.COMMUNITY_ID
-                ].astype(int)
-            report_string = (
-                f"----REPORTS-----\n{report_df.to_csv(index=False, sep=',')}"
+            if (
+                id_key in report
+                and report[id_key]
+                and isinstance(report[id_key], str)
+                and report[id_key].strip() != ""
             )
-            contexts.append(report_string)
+            or (
+                id_key in report
+                and report[id_key]
+                and not isinstance(report[id_key], str)
+            )
+        ]
+        if filtered_reports:
+            report_df = pd.DataFrame(filtered_reports).drop_duplicates()
+            if not report_df.empty:
+                # Avoid dtype comparison to float if column doesn't exist
+                dtype_val = (
+                    report_df[id_key].dtype if id_key in report_df.columns else None
+                )
+                if dtype_val == float:
+                    report_df[id_key] = report_df[id_key].astype(int)
+                report_string = (
+                    f"----REPORTS-----\n{report_df.to_csv(index=False, sep=',')}"
+                )
+                contexts.append(report_string)
 
-    text_units = [
+    # Faster filtering for text_units
+    filtered_units = [
         unit
         for unit in text_units
-        if "id" in unit and unit["id"] and str(unit["id"]).strip() != ""
-    ]
-    text_units_df = pd.DataFrame(text_units).drop_duplicates()
-    if not text_units_df.empty:
-        if text_units_df["id"].dtype == float:
-            text_units_df["id"] = text_units_df["id"].astype(int)
-        text_unit_string = (
-            f"-----SOURCES-----\n{text_units_df.to_csv(index=False, sep=',')}"
+        if (
+            "id" in unit
+            and unit["id"]
+            and isinstance(unit["id"], str)
+            and unit["id"].strip() != ""
         )
-        contexts.append(text_unit_string)
+        or ("id" in unit and unit["id"] and not isinstance(unit["id"], str))
+    ]
+    if filtered_units:
+        text_units_df = pd.DataFrame(filtered_units).drop_duplicates()
+        if not text_units_df.empty:
+            # Avoid dtype comparison to float if column doesn't exist
+            dtype_val = (
+                text_units_df["id"].dtype if "id" in text_units_df.columns else None
+            )
+            if dtype_val == float:
+                text_units_df["id"] = text_units_df["id"].astype(int)
+            text_unit_string = (
+                f"-----SOURCES-----\n{text_units_df.to_csv(index=False, sep=',')}"
+            )
+            contexts.append(text_unit_string)
 
     return "\n\n".join(contexts)
 
