@@ -6,10 +6,12 @@
 
 def is_compound(tokens: list[str]) -> bool:
     """List of tokens forms a compound noun phrase."""
-    return any(
-        "-" in token and len(token.strip()) > 1 and len(token.strip().split("-")) > 1
-        for token in tokens
-    )
+    for token in tokens:
+        if "-" in token:
+            stripped = token.strip()
+            if len(stripped) > 1 and len(stripped.split("-")) > 1:
+                return True
+    return False
 
 
 def has_valid_token_length(tokens: list[str], max_length: int) -> bool:
