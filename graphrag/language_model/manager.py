@@ -84,10 +84,11 @@ class ModelManager:
         ------
             ValueError: If no ChatLLM is registered under the name.
         """
-        if name not in self.chat_models:
+        try:
+            return self.chat_models[name]
+        except KeyError:
             msg = f"No ChatLLM registered under the name '{name}'."
             raise ValueError(msg)
-        return self.chat_models[name]
 
     def get_embedding_model(self, name: str) -> EmbeddingModel | None:
         """
