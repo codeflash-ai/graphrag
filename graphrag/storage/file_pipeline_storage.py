@@ -168,4 +168,5 @@ class FilePipelineStorage(PipelineStorage):
 
 def join_path(file_path: str, file_name: str) -> Path:
     """Join a path and a file. Independent of the OS."""
-    return Path(file_path) / Path(file_name).parent / Path(file_name).name
+    file_name_path = Path(file_name)
+    return Path(file_path, file_name_path.parent, file_name_path.name)
