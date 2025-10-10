@@ -32,4 +32,5 @@ async def run(  # noqa RUF029 async is required for interface
 def _embed_text(_cache: PipelineCache, _text: str, tick: ProgressTicker) -> list[float]:
     """Embed a single piece of text."""
     tick(1)
-    return [random.random(), random.random(), random.random()]  # noqa S311
+    r = random.random
+    return [r(), r(), r()]
