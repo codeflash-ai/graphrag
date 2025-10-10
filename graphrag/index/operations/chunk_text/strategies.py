@@ -4,6 +4,7 @@
 """A module containing chunk strategies."""
 
 from collections.abc import Iterable
+from functools import lru_cache
 
 import nltk
 import tiktoken
@@ -19,7 +20,7 @@ from graphrag.logger.progress import ProgressTicker
 
 def get_encoding_fn(encoding_name):
     """Get the encoding model."""
-    enc = tiktoken.get_encoding(encoding_name)
+    enc = _get_encoding(encoding_name)
 
     def encode(text: str) -> list[int]:
         if not isinstance(text, str):
@@ -67,3 +68,8 @@ def run_sentences(
                 source_doc_indices=[doc_idx],
             )
         tick(1)
+
+
+@lru_cache(maxsize=16)
+def _get_encoding(encoding_name):
+    return tiktoken.get_encoding(encoding_name)
