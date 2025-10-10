@@ -336,7 +336,7 @@ class CosmosDBPipelineStorage(PipelineStorage):
 
     def _get_prefix(self, key: str) -> str:
         """Get the prefix of the filename key."""
-        return key.split(".")[0]
+        return key.partition(".")[0]
 
     async def get_creation_date(self, key: str) -> str:
         """Get a value from the cache."""
