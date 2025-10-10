@@ -44,4 +44,6 @@ class LitellmTokenizer(Tokenizer):
         -------
             str: The decoded string from the list of tokens.
         """
+        if not tokens:
+            return ""
         return decode(model=self.model_name, tokens=tokens)
