@@ -45,31 +45,38 @@ def to_community_report_dataframe(
     if len(reports) == 0:
         return pd.DataFrame()
 
-    # add header
     header = ["id", "title"]
-    attribute_cols = list(reports[0].attributes.keys()) if reports[0].attributes else []
-    attribute_cols = [col for col in attribute_cols if col not in header]
+    report0 = reports[0]
+    attributes = report0.attributes
+    # Avoid unnecessary list and duplicate removal by direct set membership of "id" and "title"
+    attribute_cols = (
+        [col for col in attributes.keys() if col not in ("id", "title")]
+        if attributes
+        else []
+    )
     header.extend(attribute_cols)
     header.append("summary" if use_community_summary else "content")
     if include_community_rank:
         header.append("rank")
 
+    # Prepare a list of directly indexable attribute values to avoid repeated lookups
     records = []
+    append_record = records.append  # Local alias for slight speedup in tight loop
     for report in reports:
+        attrs = report.attributes or {}
         new_record = [
             report.short_id if report.short_id else "",
             report.title,
-            *[
-                str(report.attributes.get(field, ""))
-                if report.attributes and report.attributes.get(field)
-                else ""
-                for field in attribute_cols
-            ],
         ]
+        # Use list comprehension with get and pre-built attribute_cols
+        for field in attribute_cols:
+            value = attrs.get(field, "")
+            new_record.append(str(value) if value else "")
         new_record.append(
             report.summary if use_community_summary else report.full_content
         )
         if include_community_rank:
             new_record.append(str(report.rank))
-        records.append(new_record)
+        append_record(new_record)
+
     return pd.DataFrame(records, columns=cast("Any", header))
