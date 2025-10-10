@@ -97,10 +97,11 @@ class ModelManager:
         ------
             ValueError: If no EmbeddingsLLM is registered under the name.
         """
-        if name not in self.embedding_models:
+        try:
+            return self.embedding_models[name]
+        except KeyError:
             msg = f"No EmbeddingsLLM registered under the name '{name}'."
             raise ValueError(msg)
-        return self.embedding_models[name]
 
     def get_or_create_chat_model(
         self, name: str, model_type: str, **chat_kwargs: Any
