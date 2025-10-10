@@ -32,7 +32,7 @@ class Factory(ABC, Generic[T]):
 
     def keys(self) -> list[str]:
         """Get a list of registered strategy names."""
-        return list(self._services.keys())
+        return list(self._services)
 
     def register(self, *, strategy: str, service_initializer: Callable[..., T]) -> None:
         """
