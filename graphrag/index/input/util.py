@@ -33,19 +33,21 @@ async def load_files(
         msg = f"No {config.file_type} files found in {config.storage.base_dir}"
         raise ValueError(msg)
 
-    files_loaded = []
+    rows: list[dict] = []
 
     for file, group in files:
         try:
-            files_loaded.append(await loader(file, group))
+            row = await loader(file, group)
+            rows.append(row)
         except Exception as e:  # noqa: BLE001 (catching Exception is fine here)
             logger.warning("Warning! Error loading file %s. Skipping...", file)
             logger.warning("Error: %s", e)
 
     logger.info(
-        "Found %d %s files, loading %d", len(files), config.file_type, len(files_loaded)
+        "Found %d %s files, loading %d", len(files), config.file_type, len(rows)
     )
-    result = pd.concat(files_loaded)
+    # Assuming each loader now returns a dictionary (not a DataFrame)
+    result = pd.DataFrame(rows)
     total_files_log = (
         f"Total number of unfiltered {config.file_type} rows: {len(result)}"
     )
