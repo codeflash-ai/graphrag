@@ -4,7 +4,7 @@
 """A module for producing a stable largest connected component, i.e. same input graph == same output lcc."""
 
 import html
-from typing import Any, cast
+from typing import cast
 
 import networkx as nx
 
@@ -24,39 +24,28 @@ def _stabilize_graph(graph: nx.Graph) -> nx.Graph:
     """Ensure an undirected graph with the same relationships will always be read the same way."""
     fixed_graph = nx.DiGraph() if graph.is_directed() else nx.Graph()
 
-    sorted_nodes = graph.nodes(data=True)
-    sorted_nodes = sorted(sorted_nodes, key=lambda x: x[0])
-
+    # Sort nodes by their key for stability; directly materialize the sorted list
+    sorted_nodes = sorted(graph.nodes(data=True), key=lambda x: x[0])
     fixed_graph.add_nodes_from(sorted_nodes)
-    edges = list(graph.edges(data=True))
 
-    # If the graph is undirected, we create the edges in a stable way, so we get the same results
-    # for example:
-    # A -> B
-    # in graph theory is the same as
-    # B -> A
-    # in an undirected graph
-    # however, this can lead to downstream issues because sometimes
-    # consumers read graph.nodes() which ends up being [A, B] and sometimes it's [B, A]
-    # but they base some of their logic on the order of the nodes, so the order ends up being important
-    # so we sort the nodes in the edge in a stable way, so that we always get the same order
-    if not graph.is_directed():
+    is_directed = graph.is_directed()
 
-        def _sort_source_target(edge):
-            source, target, edge_data = edge
-            if source > target:
-                temp = source
-                source = target
-                target = temp
-            return source, target, edge_data
+    # Pre-define the edge normalization depending on directed/undirected to avoid branching inside loop
+    if not is_directed:
+        # For undirected graph, ensure sorted node ordering in edges
+        def stable_edge_items(edges_iter):
+            for source, target, edge_data in edges_iter:
+                # Swap so smaller node key is always first (to ensure stable ordering)
+                if source > target:
+                    source, target = target, source
+                yield (source, target, edge_data)
 
-        edges = [_sort_source_target(edge) for edge in edges]
+        norm_edges = stable_edge_items(graph.edges(data=True))
+    else:
+        norm_edges = graph.edges(data=True)
 
-    def _get_edge_key(source: Any, target: Any) -> str:
-        return f"{source} -> {target}"
-
-    edges = sorted(edges, key=lambda x: _get_edge_key(x[0], x[1]))
-
+    # Use tuple comparison for stable, deterministic edge ordering
+    edges = sorted(norm_edges, key=lambda e: (e[0], e[1]))
     fixed_graph.add_edges_from(edges)
     return fixed_graph
 
