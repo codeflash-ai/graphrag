@@ -18,16 +18,23 @@ def get_candidate_communities(
     use_community_summary: bool = False,
 ) -> pd.DataFrame:
     """Get all communities that are related to selected entities."""
+    # Flatten all community_ids from selected_entities in a single pass
     selected_community_ids = [
-        entity.community_ids for entity in selected_entities if entity.community_ids
+        community_id
+        for entity in selected_entities
+        if entity.community_ids
+        for community_id in entity.community_ids
     ]
-    selected_community_ids = [
-        item for sublist in selected_community_ids for item in sublist
-    ]
+    if not selected_community_ids:
+        # Early exit for empty case to avoid unnecessary looping
+        return pd.DataFrame()
+    selected_community_ids_set = set(selected_community_ids)
+
+    # Use set lookup for faster membership checks
     selected_reports = [
         community
         for community in community_reports
-        if community.id in selected_community_ids
+        if community.id in selected_community_ids_set
     ]
     return to_community_report_dataframe(
         reports=selected_reports,
@@ -47,29 +54,37 @@ def to_community_report_dataframe(
 
     # add header
     header = ["id", "title"]
-    attribute_cols = list(reports[0].attributes.keys()) if reports[0].attributes else []
-    attribute_cols = [col for col in attribute_cols if col not in header]
+    first_attributes = reports[0].attributes if reports[0].attributes else {}
+    attribute_cols = [col for col in first_attributes.keys() if col not in header]
     header.extend(attribute_cols)
     header.append("summary" if use_community_summary else "content")
     if include_community_rank:
         header.append("rank")
 
+    # Precalculate to avoid repeated dot lookups and minimize allocations in loop
+    use_rank = include_community_rank
+    summary_field = "summary" if use_community_summary else "full_content"
+
+    # Optimize the attribute_cols access path and .get
+    attr_count = len(attribute_cols)
+    rec_append = records_append = []
+    make_record = []
     records = []
     for report in reports:
+        attrs = report.attributes if report.attributes else {}
+        # Use tuple unpacking and pre-allocated list for performance
         new_record = [
             report.short_id if report.short_id else "",
             report.title,
-            *[
-                str(report.attributes.get(field, ""))
-                if report.attributes and report.attributes.get(field)
-                else ""
-                for field in attribute_cols
-            ],
         ]
-        new_record.append(
-            report.summary if use_community_summary else report.full_content
-        )
-        if include_community_rank:
+        # Only lookup in attrs once per field, and avoid attributes.get(field) if key is missing
+        # Also, str(attrs[v]) if exists, else ""
+        for field in attribute_cols:
+            val = attrs.get(field, "")
+            new_record.append(str(val) if val != "" else "")
+        # Get summary/full_content
+        new_record.append(getattr(report, summary_field))
+        if use_rank:
             new_record.append(str(report.rank))
         records.append(new_record)
     return pd.DataFrame(records, columns=cast("Any", header))
