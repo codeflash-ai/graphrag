@@ -68,7 +68,7 @@ class StorageFactory:
     @classmethod
     def get_storage_types(cls) -> list[str]:
         """Get the registered storage implementations."""
-        return list(cls._registry.keys())
+        return [*cls._registry]
 
     @classmethod
     def is_supported_type(cls, storage_type: str) -> bool:
