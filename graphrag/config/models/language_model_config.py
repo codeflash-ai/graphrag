@@ -19,6 +19,19 @@ from graphrag.config.errors import (
 )
 from graphrag.language_model.factory import ModelFactory
 
+_chat_model_types = ModelFactory.get_chat_models()
+
+_embedding_model_types = ModelFactory.get_embedding_models()
+
+_supported_model_types_set = set(_chat_model_types + _embedding_model_types)
+
+_deprecated_types_set = {
+    "openai_chat",
+    "openai_embedding",
+    "azure_openai_chat",
+    "azure_openai_embedding",
+}
+
 logger = logging.getLogger(__name__)
 
 
@@ -45,18 +58,24 @@ class LanguageModelConfig(BaseModel):
         ApiKeyMissingError
             If the API key is missing and is required.
         """
+        api_key = self.api_key
         if self.auth_type == AuthType.APIKey and (
-            self.api_key is None or self.api_key.strip() == ""
+            api_key is None or api_key.strip() == ""
         ):
             raise ApiKeyMissingError(
                 self.type,
                 self.auth_type.value,
             )
 
-        if (self.auth_type == AuthType.AzureManagedIdentity) and (
-            self.api_key is not None and self.api_key.strip() != ""
+        if (
+            self.auth_type == AuthType.AzureManagedIdentity
+            and api_key is not None
+            and api_key.strip() != ""
         ):
-            msg = "API Key should not be provided when using Azure Managed Identity. Please rerun `graphrag init` and remove the api_key when using Azure Managed Identity."
+            msg = (
+                "API Key should not be provided when using Azure Managed Identity. "
+                "Please rerun `graphrag init` and remove the api_key when using Azure Managed Identity."
+            )
             raise ConflictingSettingsError(msg)
 
     auth_type: AuthType = Field(
@@ -81,7 +100,10 @@ class LanguageModelConfig(BaseModel):
             and self.type != ModelType.AzureOpenAIEmbedding
             and self.model_provider != "azure"  # indicates Litellm + AOI
         ):
-            msg = f"auth_type of azure_managed_identity is not supported for model type {self.type}. Please rerun `graphrag init` and set the auth_type to api_key."
+            msg = (
+                f"auth_type of azure_managed_identity is not supported for model type {self.type}. "
+                "Please rerun `graphrag init` and set the auth_type to api_key."
+            )
             raise ConflictingSettingsError(msg)
 
     type: ModelType | str = Field(description="The type of LLM model to use.")
@@ -94,17 +116,23 @@ class LanguageModelConfig(BaseModel):
         KeyError
             If the model name is not recognized.
         """
-        # Type should be contained by the registered models
-        if not ModelFactory.is_supported_model(self.type):
-            msg = f"Model type {self.type} is not recognized, must be one of {ModelFactory.get_chat_models() + ModelFactory.get_embedding_models()}."
+        t = self.type
+        # Use set membership for O(1) lookup, caching the lists at module load
+        if t not in _supported_model_types_set:
+            msg = (
+                f"Model type {t} is not recognized, "
+                f"must be one of {_chat_model_types + _embedding_model_types}."
+            )
             raise KeyError(msg)
-        if self.type in [
-            "openai_chat",
-            "openai_embedding",
-            "azure_openai_chat",
-            "azure_openai_embedding",
-        ]:
-            msg = f"Model config based on fnllm is deprecated and will be removed in GraphRAG v3, please use {ModelType.Chat} or {ModelType.Embedding} instead to switch to LiteLLM config."
+        if t in _deprecated_types_set:
+            # Lazy import of logger to avoid import-time penalty unless warning is hit
+            import logging
+
+            logger = logging.getLogger(__name__)
+            msg = (
+                f"Model config based on fnllm is deprecated and will be removed in GraphRAG v3, "
+                f"please use {ModelType.Chat} or {ModelType.Embedding} instead to switch to LiteLLM config."
+            )
             logger.warning(msg)
 
     model_provider: str | None = Field(
@@ -122,11 +150,12 @@ class LanguageModelConfig(BaseModel):
         KeyError
             If the model provider is not recognized.
         """
-        if (self.type == ModelType.Chat or self.type == ModelType.Embedding) and (
-            self.model_provider is None or self.model_provider.strip() == ""
-        ):
-            msg = f"Model provider must be specified when using type == {self.type}."
-            raise KeyError(msg)
+        t = self.type
+        if t == ModelType.Chat or t == ModelType.Embedding:
+            prov = self.model_provider
+            if prov is None or prov.strip() == "":
+                msg = f"Model provider must be specified when using type == {t}."
+                raise KeyError(msg)
 
     model: str = Field(description="The LLM model to use.")
     encoding_model: str = Field(
@@ -153,9 +182,10 @@ class LanguageModelConfig(BaseModel):
         KeyError
             If the model name is not recognized.
         """
+        t = self.type
         if (
-            self.type != ModelType.Chat
-            and self.type != ModelType.Embedding
+            t != ModelType.Chat
+            and t != ModelType.Embedding
             and self.encoding_model.strip() == ""
         ):
             self.encoding_model = tiktoken.encoding_name_for_model(self.model)
@@ -260,17 +290,25 @@ class LanguageModelConfig(BaseModel):
         ValueError
             If the tokens per minute is less than 0.
         """
-        # If the value is a number, check if it is less than 1
-        if isinstance(self.tokens_per_minute, int) and self.tokens_per_minute < 1:
-            msg = f"Tokens per minute must be a non zero positive number, 'auto' or null. Suggested value: {language_model_defaults.tokens_per_minute}."
+        tokens_per_min = self.tokens_per_minute
+        t = self.type
+        if isinstance(tokens_per_min, int) and tokens_per_min < 1:
+            msg = (
+                f"Tokens per minute must be a non zero positive number, 'auto' or null. "
+                f"Suggested value: {language_model_defaults.tokens_per_minute}."
+            )
             raise ValueError(msg)
 
+        # remove duplicate property access, share locals
         if (
-            (self.type == ModelType.Chat or self.type == ModelType.Embedding)
+            (t == ModelType.Chat or t == ModelType.Embedding)
             and self.rate_limit_strategy is not None
-            and self.tokens_per_minute == "auto"
+            and tokens_per_min == "auto"
         ):
-            msg = f"tokens_per_minute cannot be set to 'auto' when using type '{self.type}'. Please set it to a positive integer or null to disable."
+            msg = (
+                f"tokens_per_minute cannot be set to 'auto' when using type '{t}'. "
+                "Please set it to a positive integer or null to disable."
+            )
             raise ValueError(msg)
 
     requests_per_minute: int | Literal["auto"] | None = Field(
@@ -286,17 +324,24 @@ class LanguageModelConfig(BaseModel):
         ValueError
             If the requests per minute is less than 0.
         """
-        # If the value is a number, check if it is less than 1
-        if isinstance(self.requests_per_minute, int) and self.requests_per_minute < 1:
-            msg = f"Requests per minute must be a non zero positive number, 'auto' or null. Suggested value: {language_model_defaults.requests_per_minute}."
+        requests_per_min = self.requests_per_minute
+        t = self.type
+        if isinstance(requests_per_min, int) and requests_per_min < 1:
+            msg = (
+                f"Requests per minute must be a non zero positive number, 'auto' or null. "
+                f"Suggested value: {language_model_defaults.requests_per_minute}."
+            )
             raise ValueError(msg)
 
         if (
-            (self.type == ModelType.Chat or self.type == ModelType.Embedding)
+            (t == ModelType.Chat or t == ModelType.Embedding)
             and self.rate_limit_strategy is not None
-            and self.requests_per_minute == "auto"
+            and requests_per_min == "auto"
         ):
-            msg = f"requests_per_minute cannot be set to 'auto' when using type '{self.type}'. Please set it to a positive integer or null to disable."
+            msg = (
+                f"requests_per_minute cannot be set to 'auto' when using type '{t}'. "
+                "Please set it to a positive integer or null to disable."
+            )
             raise ValueError(msg)
 
     rate_limit_strategy: str | None = Field(
@@ -322,7 +367,10 @@ class LanguageModelConfig(BaseModel):
             If the maximum retries is less than 0.
         """
         if self.max_retries < 1:
-            msg = f"Maximum retries must be greater than or equal to 1. Suggested value: {language_model_defaults.max_retries}."
+            msg = (
+                f"Maximum retries must be greater than or equal to 1. "
+                f"Suggested value: {language_model_defaults.max_retries}."
+            )
             raise ValueError(msg)
 
     max_retry_wait: float = Field(
