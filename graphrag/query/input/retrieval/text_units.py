@@ -29,25 +29,30 @@ def to_text_unit_dataframe(text_units: list[TextUnit]) -> pd.DataFrame:
     if len(text_units) == 0:
         return pd.DataFrame()
 
-    # add header
     header = ["id", "text"]
-    attribute_cols = (
-        list(text_units[0].attributes.keys()) if text_units[0].attributes else []
-    )
+    attr = text_units[0].attributes
+    attribute_cols = list(attr.keys()) if attr else []
     attribute_cols = [col for col in attribute_cols if col not in header]
     header.extend(attribute_cols)
 
+    # Pre-compute attribute_cols length for tightest loop
+    attr_len = len(attribute_cols)
     records = []
+    append = records.append
+
     for unit in text_units:
-        new_record = [
-            unit.short_id,
-            unit.text,
-            *[
-                str(unit.attributes.get(field, ""))
-                if unit.attributes and unit.attributes.get(field)
-                else ""
-                for field in attribute_cols
-            ],
-        ]
-        records.append(new_record)
+        unit_attrs = unit.attributes if unit.attributes else {}
+        # Use local vars for fast attribute access
+        rec = [unit.short_id, unit.text]
+        get = unit_attrs.get
+        # Use list comprehension and avoid unnecessary str() and .get
+        for field in attribute_cols:
+            v = get(field, "")
+            # Only call str if needed; cheaper to handle "" cases as string is already ""
+            if v:
+                rec.append(str(v))
+            else:
+                rec.append("")
+        append(rec)
+
     return pd.DataFrame(records, columns=cast("Any", header))
