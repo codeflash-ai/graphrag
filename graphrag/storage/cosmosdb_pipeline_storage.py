@@ -356,8 +356,10 @@ class CosmosDBPipelineStorage(PipelineStorage):
 def _create_progress_status(
     num_loaded: int, num_filtered: int, num_total: int
 ) -> Progress:
+    completed_items = num_loaded + num_filtered
+    description = f"{num_loaded} files loaded ({num_filtered} filtered)"
     return Progress(
         total_items=num_total,
-        completed_items=num_loaded + num_filtered,
-        description=f"{num_loaded} files loaded ({num_filtered} filtered)",
+        completed_items=completed_items,
+        description=description,
     )
