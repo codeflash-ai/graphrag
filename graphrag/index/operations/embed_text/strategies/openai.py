@@ -5,6 +5,7 @@
 
 import asyncio
 import logging
+from itertools import chain
 from typing import Any
 
 import numpy as np
@@ -94,14 +95,13 @@ async def _execute(
     async def embed(chunk: list[str]):
         async with semaphore:
             chunk_embeddings = await model.aembed_batch(chunk)
-            result = np.array(chunk_embeddings)
             tick(1)
-        return result
+        return chunk_embeddings
 
     futures = [embed(chunk) for chunk in chunks]
     results = await asyncio.gather(*futures)
     # merge results in a single list of lists (reduce the collect dimension)
-    return [item for sublist in results for item in sublist]
+    return list(chain.from_iterable(results))
 
 
 def _create_text_batches(
