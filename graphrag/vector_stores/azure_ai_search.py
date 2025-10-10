@@ -177,13 +177,24 @@ class AzureAISearchVectorStore(BaseVectorStore):
             vector_queries=[vectorized_query],
         )
 
+        id_field = self.id_field
+        text_field = self.text_field
+        vector_field = self.vector_field
+        attributes_field = self.attributes_field
+
+        # Local reference for improved attribute lookup, and bound constructors for tighter inner loop
+        vdoc_ctor = VectorStoreDocument
+        vsres_ctor = VectorStoreSearchResult
+        json_loads = json.loads
+
+        # Optimize: Use list comprehension with local variables and avoid repeated dict.get lookups
         return [
-            VectorStoreSearchResult(
-                document=VectorStoreDocument(
-                    id=doc.get(self.id_field, ""),
-                    text=doc.get(self.text_field, ""),
-                    vector=doc.get(self.vector_field, []),
-                    attributes=(json.loads(doc.get(self.attributes_field, "{}"))),
+            vsres_ctor(
+                document=vdoc_ctor(
+                    id=doc.get(id_field, ""),
+                    text=doc.get(text_field, ""),
+                    vector=doc.get(vector_field, []),
+                    attributes=json_loads(doc.get(attributes_field, "{}")),
                 ),
                 # Cosine similarity between 0.333 and 1.000
                 # https://learn.microsoft.com/en-us/azure/search/hybrid-search-ranking#scores-in-a-hybrid-search-results
