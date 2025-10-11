@@ -88,30 +88,41 @@ def read_relationships(
     attributes_cols: list[str] | None = None,
 ) -> list[Relationship]:
     """Read relationships from a dataframe using pre-converted records."""
-    records = _prepare_records(df)
-    return [
-        Relationship(
-            id=to_str(row, id_col),
-            short_id=to_optional_str(row, short_id_col)
+    # pandas' itertuples yields faster iteration and less overhead than .to_dict-based methods
+    # Use name='Row' so namedtuple fields match the DataFrame column names (attributes)
+    records = df.reset_index().itertuples(index=False, name="Row")
+
+    rels = []
+    for row in records:
+        # Use attribute lookup, with fallback to dict lookup for the virtual 'Index' column created by reset_index
+        row_dict = row._asdict()
+
+        def fast_get(col):
+            # prefer attribute access, but fallback to _asdict for newly introduced columns like 'Index'
+            return getattr(row, col) if hasattr(row, col) else row_dict.get(col)
+
+        rel = Relationship(
+            id=to_str(row_dict, id_col),
+            short_id=to_optional_str(row_dict, short_id_col)
             if short_id_col
-            else str(row["Index"]),
-            source=to_str(row, source_col),
-            target=to_str(row, target_col),
-            description=to_optional_str(row, description_col),
+            else str(row_dict["Index"]),
+            source=to_str(row_dict, source_col),
+            target=to_str(row_dict, target_col),
+            description=to_optional_str(row_dict, description_col),
             description_embedding=to_optional_list(
-                row, description_embedding_col, item_type=float
+                row_dict, description_embedding_col, item_type=float
             ),
-            weight=to_optional_float(row, weight_col),
-            text_unit_ids=to_optional_list(row, text_unit_ids_col, item_type=str),
-            rank=to_optional_int(row, rank_col),
+            weight=to_optional_float(row_dict, weight_col),
+            text_unit_ids=to_optional_list(row_dict, text_unit_ids_col, item_type=str),
+            rank=to_optional_int(row_dict, rank_col),
             attributes=(
-                {col: row.get(col) for col in attributes_cols}
+                {col: row_dict.get(col) for col in attributes_cols}
                 if attributes_cols
                 else None
             ),
         )
-        for row in records
-    ]
+        rels.append(rel)
+    return rels
 
 
 def read_covariates(
