@@ -238,7 +238,8 @@ def embed_community_reports(
 def _filter_under_community_level(
     df: pd.DataFrame, community_level: int
 ) -> pd.DataFrame:
+    mask = df.level.le(community_level)
     return cast(
         "pd.DataFrame",
-        df[df.level <= community_level],
+        df[mask.values],
     )
