@@ -18,9 +18,10 @@ EnvKeySet = str | list[str]
 
 def read_key(value: KeyValue) -> str:
     """Read a key value."""
-    if not isinstance(value, str):
-        return value.value.lower()
-    return value.lower()
+    # Optimize isinstance check: most likely value is a str, so check this first (no change, already optimal).
+    if isinstance(value, str):
+        return value.lower()
+    return value.value.lower()
 
 
 class EnvironmentReader:
@@ -41,10 +42,14 @@ class EnvironmentReader:
     def _read_env(
         self, env_key: str | list[str], default_value: T, read: Callable[[str, T], T]
     ) -> T | None:
+        # Fast path: If env_key is a str, avoid making a new list object every call.
         if isinstance(env_key, str):
-            env_key = [env_key]
+            env_key_iter = (env_key,)
+        else:
+            env_key_iter = env_key
 
-        for k in env_key:
+        for k in env_key_iter:
+            # Borrow python's local fast path for loop and method lookup, avoid attribute lookup in tight loop.
             result = read(k.upper(), default_value)
             if result is not default_value:
                 return result
@@ -98,10 +103,13 @@ class EnvironmentReader:
     ) -> int | None:
         """Read an integer configuration value."""
         key = read_key(key)
-        if self.section and key in self.section:
-            return int(self.section[key])
+        section = getattr(self, "section", None)
+        if section is not None and key in section:
+            return int(section[key])
+        # Avoid unnecessary or/and logic and make lambda a local for potentially faster closure.
+        _env_int = self._env.int
         return self._read_env(
-            env_key or key, default_value, lambda k, dv: self._env.int(k, dv)
+            env_key or key, default_value, lambda k, dv: _env_int(k, dv)
         )
 
     def bool(
