@@ -23,6 +23,15 @@ def read_key(value: KeyValue) -> str:
     return value.lower()
 
 
+@contextmanager
+def _config_context(stack: list, value: Any | None):
+    stack.append(value or {})
+    try:
+        yield
+    finally:
+        stack.pop()
+
+
 class EnvironmentReader:
     """A configuration reader utility class."""
 
@@ -59,16 +68,7 @@ class EnvironmentReader:
 
     def use(self, value: Any | None):
         """Create a context manager to push the value into the config_stack."""
-
-        @contextmanager
-        def config_context():
-            self._config_stack.append(value or {})
-            try:
-                yield
-            finally:
-                self._config_stack.pop()
-
-        return config_context()
+        return _config_context(self._config_stack, value)
 
     @property
     def section(self) -> dict:
