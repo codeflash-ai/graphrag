@@ -129,7 +129,10 @@ class DriftAction:
             "metadata": self.metadata,
         }
         if include_follow_ups:
-            data["follow_ups"] = [action.serialize() for action in self.follow_ups]
+            if self.follow_ups:
+                data["follow_ups"] = [action.serialize() for action in self.follow_ups]
+            else:
+                data["follow_ups"] = []
         return data
 
     @classmethod
