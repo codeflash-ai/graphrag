@@ -202,25 +202,48 @@ def read_community_reports(
 ) -> list[CommunityReport]:
     """Read community reports from a dataframe using pre-converted records."""
     records = _prepare_records(df)
+    # Use a local variable for attributes_cols (performance: attribute lookup reduced)
+    get = dict.get
+    CommunityReport_ = CommunityReport  # Localize for speed in tight loop
+    to_optional_float_ = to_optional_float
+    to_optional_list_ = to_optional_list
+    to_optional_str_ = to_optional_str
+    to_str_ = to_str
+    # Minor: reduce attribute lookups by making local
+    if attributes_cols:
+        return [
+            CommunityReport_(
+                id=to_str_(row, id_col),
+                short_id=to_optional_str_(row, short_id_col)
+                if short_id_col
+                else str(row["Index"]),
+                title=to_str_(row, title_col),
+                community_id=to_str_(row, community_col),
+                summary=to_str_(row, summary_col),
+                full_content=to_str_(row, content_col),
+                rank=to_optional_float_(row, rank_col),
+                full_content_embedding=to_optional_list_(
+                    row, content_embedding_col, item_type=float
+                ),
+                attributes={col: get(row, col) for col in attributes_cols},
+            )
+            for row in records
+        ]
     return [
-        CommunityReport(
-            id=to_str(row, id_col),
-            short_id=to_optional_str(row, short_id_col)
+        CommunityReport_(
+            id=to_str_(row, id_col),
+            short_id=to_optional_str_(row, short_id_col)
             if short_id_col
             else str(row["Index"]),
-            title=to_str(row, title_col),
-            community_id=to_str(row, community_col),
-            summary=to_str(row, summary_col),
-            full_content=to_str(row, content_col),
-            rank=to_optional_float(row, rank_col),
-            full_content_embedding=to_optional_list(
+            title=to_str_(row, title_col),
+            community_id=to_str_(row, community_col),
+            summary=to_str_(row, summary_col),
+            full_content=to_str_(row, content_col),
+            rank=to_optional_float_(row, rank_col),
+            full_content_embedding=to_optional_list_(
                 row, content_embedding_col, item_type=float
             ),
-            attributes=(
-                {col: row.get(col) for col in attributes_cols}
-                if attributes_cols
-                else None
-            ),
+            attributes=None,
         )
         for row in records
     ]

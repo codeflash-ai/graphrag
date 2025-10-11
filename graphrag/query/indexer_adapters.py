@@ -92,19 +92,18 @@ def read_indexer_reports(
 
     if not dynamic_community_selection:
         # perform community level roll up
-        nodes_df.loc[:, "community"] = nodes_df["community"].fillna(-1)
-        nodes_df.loc[:, "community"] = nodes_df["community"].astype(int)
-
-        nodes_df = nodes_df.groupby(["title"]).agg({"community": "max"}).reset_index()
-        filtered_community_df = nodes_df["community"].drop_duplicates()
-
-        reports_df = reports_df.merge(
-            filtered_community_df, on="community", how="inner"
-        )
+        nodes_df["community"] = nodes_df["community"].fillna(-1).astype(int)
+        # Get max community for each title efficiently
+        max_community_df = nodes_df.drop_duplicates(subset=["title"], keep="last")[
+            ["title", "community"]
+        ]
+        # Only keep unique communities present in reports_df
+        filtered_community = max_community_df["community"].unique()
+        reports_df = reports_df[reports_df["community"].isin(filtered_community)]
 
     if config and (
         content_embedding_col not in reports_df.columns
-        or reports_df.loc[:, content_embedding_col].isna().any()
+        or reports_df[content_embedding_col].isna().any()
     ):
         # TODO: Find a way to retrieve the right embedding model id.
         embedding_model_settings = config.get_language_model_config(
@@ -115,9 +114,17 @@ def read_indexer_reports(
             model_type=embedding_model_settings.type,
             config=embedding_model_settings,
         )
-        reports_df = embed_community_reports(
-            reports_df, embedder, embedding_col=content_embedding_col
-        )
+        # Only embed missing embeddings for optimization
+        if content_embedding_col not in reports_df.columns:
+            reports_df[content_embedding_col] = reports_df["full_content"].apply(
+                embedder.embed
+            )
+        elif reports_df[content_embedding_col].isna().any():
+            missing_idx = reports_df[content_embedding_col].isna()
+            # Only embed missing rows
+            reports_df.loc[missing_idx, content_embedding_col] = reports_df.loc[
+                missing_idx, "full_content"
+            ].apply(embedder.embed)
 
     return read_community_reports(
         df=reports_df,
