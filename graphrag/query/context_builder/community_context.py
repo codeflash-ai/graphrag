@@ -234,12 +234,17 @@ def _rank_report_context(
     rank_attributes: list[str] = []
     if weight_column:
         rank_attributes.append(weight_column)
-        report_df[weight_column] = report_df[weight_column].astype(float)
+        if report_df[weight_column].dtype != float:
+            report_df[weight_column] = report_df[weight_column].astype(
+                float, copy=False
+            )
     if rank_column:
         rank_attributes.append(rank_column)
-        report_df[rank_column] = report_df[rank_column].astype(float)
+        if report_df[rank_column].dtype != float:
+            report_df[rank_column] = report_df[rank_column].astype(float, copy=False)
     if len(rank_attributes) > 0:
-        report_df.sort_values(by=rank_attributes, ascending=False, inplace=True)
+        if len(report_df) > 1:
+            report_df.sort_values(by=rank_attributes, ascending=False, inplace=True)
     return report_df
 
 
