@@ -124,7 +124,21 @@ def read_covariates(
     attributes_cols: list[str] | None = None,
 ) -> list[Covariate]:
     """Read covariates from a dataframe using pre-converted records."""
-    records = _prepare_records(df)
+    # Use a faster row iteration and dictionary construction
+    columns = list(df.columns)
+    index_name = "Index"
+
+    # Prepare rows as dict with correct index name
+    def _row_dict(row_tuple):
+        # row_tuple: (index, col1, ..., colN)
+        row_idx = row_tuple[0]
+        values = row_tuple[1:]
+        # Each row as dict: {colname: value, ..., "Index": row_idx}
+        d = {col: val for col, val in zip(columns, values, strict=False)}
+        d[index_name] = row_idx
+        return d
+
+    records = [_row_dict(row) for row in df.itertuples(index=True, name=None)]
     return [
         Covariate(
             id=to_str(row, id_col),
