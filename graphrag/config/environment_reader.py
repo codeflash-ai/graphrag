@@ -53,9 +53,13 @@ class EnvironmentReader:
 
     def envvar_prefix(self, prefix: KeyValue):
         """Set the environment variable prefix."""
-        prefix = read_key(prefix)
-        prefix = f"{prefix}_".upper()
-        return self._env.prefixed(prefix)
+        # Inline read_key logic to avoid function call overhead in hot path
+        if type(prefix) is str:
+            effective_prefix = prefix.lower()
+        else:
+            effective_prefix = prefix.value.lower()
+        effective_prefix = f"{effective_prefix}_".upper()
+        return self._env.prefixed(effective_prefix)
 
     def use(self, value: Any | None):
         """Create a context manager to push the value into the config_stack."""
