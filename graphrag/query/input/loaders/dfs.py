@@ -48,7 +48,7 @@ def read_entities(
 ) -> list[Entity]:
     """Read entities from a dataframe using pre-converted records."""
     records = _prepare_records(df)
-    return [
+    return list(
         Entity(
             id=to_str(row, id_col),
             short_id=to_optional_str(row, short_id_col)
@@ -71,7 +71,7 @@ def read_entities(
             ),
         )
         for row in records
-    ]
+    )
 
 
 def read_relationships(
