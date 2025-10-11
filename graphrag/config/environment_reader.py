@@ -18,9 +18,10 @@ EnvKeySet = str | list[str]
 
 def read_key(value: KeyValue) -> str:
     """Read a key value."""
-    if not isinstance(value, str):
-        return value.value.lower()
-    return value.lower()
+    # Use type(value) is str for faster type checking than isinstance
+    if type(value) is str:
+        return value.lower()
+    return value.value.lower()
 
 
 class EnvironmentReader:
