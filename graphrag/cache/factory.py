@@ -68,7 +68,7 @@ class CacheFactory:
     @classmethod
     def get_cache_types(cls) -> list[str]:
         """Get the registered cache implementations."""
-        return list(cls._registry.keys())
+        return [*cls._registry]
 
     @classmethod
     def is_supported_type(cls, cache_type: str) -> bool:
